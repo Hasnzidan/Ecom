@@ -1,9 +1,8 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Ecom.API.Helper;
 using Ecom.core.DTO;
 using Ecom.core.Entites.Product;
 using Ecom.core.interfaces;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ecom.API.Controllers
@@ -16,79 +15,52 @@ namespace Ecom.API.Controllers
         {
         }
 
-        [HttpGet("get-all")]
+        [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            try 
-            {
-                var category = await work.CategoryRepository.GetAllAsync();
-                if (category == null || category.Count() == 0)
-                    return BadRequest(new ResponseAPI(400));
-                return Ok(category);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var categories = await work.CategoryRepository.GetAllAsync();
+            return Ok(categories);
         }
-        [HttpGet("get-by-id/{id}")]
+
+        [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
-            try
-            {
-                var category = await work.CategoryRepository.GetByIdAsync(id);
-                if (category == null)
-                    return BadRequest(new ResponseAPI(400, $" Not Found Category Id = {id}"));
-                return Ok(category);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-        [HttpPost("add-category")]
-        public async Task<IActionResult> AddCategory(CategoryDTO categoryDTO)
-        {
-            try 
-            {
-                var category = mapper.Map<Category>(categoryDTO);
-                await work.CategoryRepository.AddAsync(category);
-                return Ok(new ResponseAPI(200,"Item Has Been Added") );
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-        [HttpPut("update-category/{id}")]
-        public async Task<IActionResult> UpdateCategory(UpdateCategoryDTO categoryDTO)
-        {
-            try
-            {
-                var category = mapper.Map<Category>(categoryDTO);
-                await work.CategoryRepository.UpdateAsync(category);
-                return Ok(new ResponseAPI(200, "Item Has Been Updated"));
+            var category = await work.CategoryRepository.GetByIdAsync(id);
+            if (category is null)
+                return NotFound(new ResponseAPI(StatusCodes.Status404NotFound, $"Category with Id = {id} was not found."));
 
-            }
-            catch (Exception ex)
-            {
-
-                return BadRequest(ex.Message);
-            }
+            return Ok(category);
         }
-        [HttpDelete("Delete-Category/{id}")]
+
+        [HttpPost]
+        public async Task<IActionResult> AddCategory([FromBody] CategoryDTO categoryDTO)
+        {
+            var category = mapper.Map<Category>(categoryDTO);
+            await work.CategoryRepository.AddAsync(category);
+            return StatusCode(StatusCodes.Status201Created, new ResponseAPI(StatusCodes.Status201Created, "Category has been added."));
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> UpdateCategory(int id, [FromBody] UpdateCategoryDTO categoryDTO)
+        {
+            var existing = await work.CategoryRepository.GetByIdAsync(id);
+            if (existing is null)
+                return NotFound(new ResponseAPI(StatusCodes.Status404NotFound, $"Category with Id = {id} was not found."));
+
+            var category = mapper.Map<Category>(categoryDTO);
+            await work.CategoryRepository.UpdateAsync(category);
+            return Ok(new ResponseAPI(StatusCodes.Status200OK, "Category has been updated."));
+        }
+
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteCategory(int id)
         {
-            try
-            {
-                await work.CategoryRepository.DeleteAsync(id);
-                return Ok(new ResponseAPI(200, "Item Has Been Deleted" ));
-            }
-            catch (Exception ex)
-            {
+            var existing = await work.CategoryRepository.GetByIdAsync(id);
+            if (existing is null)
+                return NotFound(new ResponseAPI(StatusCodes.Status404NotFound, $"Category with Id = {id} was not found."));
 
-                return BadRequest(ex.Message);
-            }
+            await work.CategoryRepository.DeleteAsync(id);
+            return Ok(new ResponseAPI(StatusCodes.Status200OK, "Category has been deleted."));
         }
     }
 }
