@@ -1,9 +1,7 @@
-﻿using System.Security.Cryptography.Xml;
 using AutoMapper;
 using Ecom.API.Helper;
 using Ecom.core.DTO;
 using Ecom.core.interfaces;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ecom.API.Controllers
@@ -14,82 +12,54 @@ namespace Ecom.API.Controllers
     {
         public ProductsController(IUnitOfWork work, IMapper mapper) : base(work, mapper) { }
 
-        [HttpGet("get-all")]
+        [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            try
-            {
-                var product = await work.ProductRepository
-                    .GetAllAsync(x=>x.Category,x=>x.photos);
-                var result = mapper.Map<List<ProductDTO>>(product);
-                if (product == null || product.Count() == 0)
-                    return BadRequest(new ResponseAPI(400));
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var products = await work.ProductRepository
+                .GetAllAsync(x => x.Category, x => x.photos);
+
+            var result = mapper.Map<List<ProductDTO>>(products);
+            return Ok(result);
         }
-        [HttpGet("get-by-id/{id}")]
+
+        [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
-            try
-            {
-                var product = await work.ProductRepository
-                    .GetByIdAsync(id, x => x.Category, x => x.photos);
-                var result = mapper.Map<ProductDTO>(product);
-                if (product == null)
-                    return BadRequest(new ResponseAPI(400));
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-        [HttpPost("Add-Product")]
-        public async Task<IActionResult> AddProduct(AddProductDTO productDTO)
-        {
-            try
-            {
-                await work.ProductRepository.AddAsync(productDTO);
-                return Ok(new ResponseAPI(200));
-            }
-            catch (Exception ex)
-            {
+            var product = await work.ProductRepository
+                .GetByIdAsync(id, x => x.Category, x => x.photos);
 
-                return BadRequest(new ResponseAPI(400, ex.Message));
-            }
-        }
-        [HttpPut("Update-Product")]
-        public async Task<IActionResult> UpdateProduct(UpdateProductDTO  updateProductDTO)
-        {
-            try
-            {
-                await work.ProductRepository.UpdateAsync(updateProductDTO);
-                return Ok(new ResponseAPI(200));
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new ResponseAPI(400, ex.Message));
-            }
-        }
-        [HttpDelete("Delete-Product/{id}")]
-        public async Task<IActionResult>DeleteProudct(int id)
-        {
-            try
-            {
-                var product =  await work.ProductRepository
-                    .GetByIdAsync(id, x => x.photos, c=> c.Category);
-                await work.ProductRepository.DeleteAsync(product);
-                return Ok(new ResponseAPI(200));
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new ResponseAPI(400, ex.Message));
-            }
+            if (product is null)
+                return NotFound(new ResponseAPI(StatusCodes.Status404NotFound, $"Product with Id = {id} was not found."));
+
+            var result = mapper.Map<ProductDTO>(product);
+            return Ok(result);
         }
 
+        [HttpPost]
+        public async Task<IActionResult> AddProduct([FromBody] AddProductDTO productDTO)
+        {
+            await work.ProductRepository.AddAsync(productDTO);
+            return StatusCode(StatusCodes.Status201Created, new ResponseAPI(StatusCodes.Status201Created, "Product has been added."));
+        }
+
+        [HttpPut]
+        public async Task<IActionResult> UpdateProduct([FromBody] UpdateProductDTO updateProductDTO)
+        {
+            await work.ProductRepository.UpdateAsync(updateProductDTO);
+            return Ok(new ResponseAPI(StatusCodes.Status200OK, "Product has been updated."));
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteProduct(int id)
+        {
+            var product = await work.ProductRepository
+                .GetByIdAsync(id, x => x.photos, c => c.Category);
+
+            if (product is null)
+                return NotFound(new ResponseAPI(StatusCodes.Status404NotFound, $"Product with Id = {id} was not found."));
+
+            await work.ProductRepository.DeleteAsync(product);
+            return Ok(new ResponseAPI(StatusCodes.Status200OK, "Product has been deleted."));
+        }
     }
 }
